@@ -1,0 +1,63 @@
+# Databricks Asset Bundle: deploys the Bronze -> Silver -> Gold pipeline as one scheduled-ready job.
+#   databricks bundle validate
+#   databricks bundle deploy -t dev
+#   databricks bundle run cms_medallion -t dev
+bundle:
+  name: cms-beneficiary-lakehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds the bronze/silver/gold schemas
+    default: cms_beneficiary
+  source_path:
+    description: Folder containing beneficiary_<year>.csv files
+    default: s3://cms-public-synthetic
+  start_year:
+    default: "2015"
+  end_year:
+    default: "2025"
+  reader_group:
+    description: Optional UC group granted SELECT on the gold schema (blank = skip)
+    default: ""
+
+resources:
+  jobs:
+    cms_medallion:
+      name: cms-medallion-pipeline-${bundle.target}
+      max_concurrent_runs: 1
+      # schedule:                       # uncomment to run nightly
+      #   quartz_cron_expression: "0 0 3 * * ?"
+      #   timezone_id: UTC
+      tasks:
+        - task_key: bronze
+          notebook_task:
+            notebook_path: ./01_bronze_ingest.ipynb
+            base_parameters:
+              catalog: ${var.catalog}
+              source_path: ${var.source_path}
+              start_year: ${var.start_year}
+              end_year: ${var.end_year}
+        - task_key: silver
+          depends_on: [{ task_key: bronze }]
+          notebook_task:
+            notebook_path: ./02_silver_transform.ipynb
+            base_parameters:
+              catalog: ${var.catalog}
+              start_year: ${var.start_year}
+              end_year: ${var.end_year}
+        - task_key: gold
+          depends_on: [{ task_key: silver }]
+          notebook_task:
+            notebook_path: ./03_gold_kpis.ipynb
+            base_parameters:
+              catalog: ${var.catalog}
+              reader_group: ${var.reader_group}
+
+targets:
+  dev:
+    default: true
+    mode: development
+  prod:
+    mode: production
+    # workspace:
+    #   host: https://<your-workspace>.cloud.databricks.com
