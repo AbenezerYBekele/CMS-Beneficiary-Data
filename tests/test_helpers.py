@@ -44,3 +44,18 @@ def test_year_range():
 
 def test_scalar_and_meta_columns_do_not_collide_with_monthly():
     assert not any(h.is_monthly(c) for c in h.INT_COLS | h.DATE_COLS | h.META_COLS)
+
+
+@pytest.mark.parametrize("value", ["H1234", "R5826", "S4802", "E0654", "90091", " H1234 "])
+def test_is_contract_id_accepts_real_contracts(value):
+    assert h.is_contract_id(value)
+
+
+@pytest.mark.parametrize("value", [None, "", "0", "N", "*", "X", "H123", "H12345", "h1234"])
+def test_is_contract_id_rejects_placeholders(value):
+    assert not h.is_contract_id(value)
+
+
+def test_hmo_member_codes_exclude_non_members():
+    assert "0" not in h.HMO_MEMBER_CODES and "4" not in h.HMO_MEMBER_CODES
+    assert "Y" not in h.HMO_MEMBER_CODES

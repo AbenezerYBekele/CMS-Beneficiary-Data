@@ -61,6 +61,7 @@ Bronze used to write 11 per-year tables plus a hand-maintained `cms_beneficiary_
 
 * Dual-eligible, Medicare Advantage, HMO and Part D shares now divide by **all** beneficiaries in `silver.cms_beneficiary_core`. Previously the denominator only counted beneficiaries present in the monthly table, which overstated the shares.
 * The Silver dual-share check now treats code `00` as not-dual, matching Gold.
+* Medicare Advantage and Part D flags now require a real contract ID (`H1234`, `S4802`, …). The source files fill months without a contract with placeholders such as `N` or `0` rather than NULL, so the old `IS NOT NULL` test counted nearly every beneficiary. The HMO flag now uses the HMO membership codes (`1`, `2`, `A`, `B`, `C`); the old `= 'Y'` test never matched. Both code lists live in [`cms_pipeline/helpers.py`](cms_pipeline/helpers.py).
 
 ## Roadmap
 

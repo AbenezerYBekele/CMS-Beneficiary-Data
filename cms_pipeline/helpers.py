@@ -2,6 +2,7 @@
 
 Nothing in this module needs a Spark session, so it can be unit tested in CI.
 """
+import re
 from collections import Counter
 
 # (bronze column prefix, silver metric name) - single source of truth for the
@@ -51,6 +52,21 @@ RACE_MAP = {
 
 # Dual-status codes that mean "not dual / not applicable" (everything else is dual)
 NON_DUAL_CODES = ("NA", "00")
+
+# Monthly Part C / Part D contract IDs. A real contract is one letter or digit followed by
+# four digits (H1234, R5826, S4802, 90091). The data dictionary fills months without a
+# contract with one-character placeholders instead of NULL ("0" = not Medicare-enrolled
+# that month, "N" = no contract, plus "*" / "X"), so a NOT NULL test counts everyone.
+CONTRACT_ID_PATTERN = r"^[A-Z0-9][0-9]{4}$"
+
+# HMO_IND_xx: "0" = not an HMO member, "4" = fee-for-service demonstration participant.
+# 1, 2, A, B and C are the HMO (managed care) membership codes.
+HMO_MEMBER_CODES = ("1", "2", "A", "B", "C")
+
+
+def is_contract_id(value) -> bool:
+    """True for a real contract ID such as H1234; False for placeholders, blanks and None."""
+    return value is not None and re.fullmatch(CONTRACT_ID_PATTERN, str(value).strip()) is not None
 
 
 def monthly_column(prefix: str, month: int) -> str:
